@@ -3,37 +3,53 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"time"
 )
 
 const inputFile = "./day_3/input.txt"
+const outputFile = "./day_3/output.txt"
 
-func transformInput(input *os.File) [][]bool {
-	scanner := bufio.NewScanner(input)
+func readGrid(r io.Reader) ([][]bool, error) {
+	scanner := bufio.NewScanner(r)
 
-	var mapArray [][]bool
+	var grid [][]bool
 
 	for scanner.Scan() {
 		line := scanner.Bytes()
-		var tmp []bool
-		for _, char := range line {
-			if char == 46 {
-				tmp = append(tmp, false)
-			} else {
-				tmp = append(tmp, true)
-			}
+		var row []bool
+		for _, cell := range line {
+			row = append(row, cell == '#')
 		}
 
-		mapArray = append(mapArray, tmp)
+		grid = append(grid, row)
 	}
 
 	if err := scanner.Err(); err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	return mapArray
+	return grid, nil
+}
+
+func countSquares(grid [][]bool) int {
+	squareCount := 0
+
+	for row := range grid {
+		for col := range grid[row] {
+			for offset := 1; offset < len(grid)-max(row, col); offset++ {
+				for offsetInSquare := 0; offsetInSquare < offset; offsetInSquare++ {
+					if grid[row][col+offsetInSquare] && grid[row+offsetInSquare][col+offset] && grid[row+offset-offsetInSquare][col] && grid[row+offset][col+offset-offsetInSquare] {
+						squareCount++
+					}
+				}
+			}
+		}
+	}
+
+	return squareCount
 }
 
 func main() {
@@ -43,25 +59,16 @@ func main() {
 	}
 	defer input.Close()
 
-	mapArray := transformInput(input)
-	start := time.Now()
-	squareCount := 0
-
-	for i := range mapArray {
-		for j := range mapArray[i] {
-			offset := 1
-			for offset < len(mapArray)-max(i, j) {
-				offsetInSquare := 0
-				for offsetInSquare < offset {
-					if mapArray[i][j+offsetInSquare] && mapArray[i+offsetInSquare][j+offset] && mapArray[i+offset-offsetInSquare][j] && mapArray[i+offset][j+offset-offsetInSquare] {
-						squareCount++
-					}
-					offsetInSquare++
-				}
-				offset++
-			}
-		}
+	grid, err := readGrid(input)
+	if err != nil {
+		log.Fatalf("read %s: %v", inputFile, err)
 	}
+	start := time.Now()
 
-	fmt.Printf("Square count: %d | Took %dus", squareCount, time.Since(start).Microseconds())
+	squareCount := countSquares(grid)
+	result := fmt.Sprintf("Square count: %d | Took %dus", squareCount, time.Since(start).Microseconds())
+
+	if err := os.WriteFile(outputFile, []byte(result), 0666); err != nil {
+		log.Fatal(err)
+	}
 }
